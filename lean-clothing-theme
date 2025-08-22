@@ -1,0 +1,336 @@
+mkdir -p lean-clothing-theme && cd lean-clothing-theme
+cat > make_lean_theme.sh <<'BASH'
+#!/usr/bin/env bash
+set -euo pipefail
+
+base="lean-clothing-theme"
+mkdir -p "$base"/{assets,config,layout,locales,sections,snippets,templates}
+
+# layout/theme.liquid
+cat > "$base/layout/theme.liquid" <<'EOF'
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{% if page_title %}{{ page_title }} – {% endif %}{{ shop.name }}</title>
+    <meta name="description" content="{{ page_description | escape }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    {{ 'base.css' | asset_url | stylesheet_tag }}
+    {{ content_for_header }}
+    <style>
+      :root {
+        --brand: {{ settings.brand_color }};
+        --accent: {{ settings.accent_color }};
+        --bg: {{ settings.background_color }};
+        --text: {{ settings.text_color }};
+      }
+      body { background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+      a { color: inherit; text-decoration: none; }
+      .container { max-width: 1200px; margin: 0 auto; padding: 1.25rem; }
+      .nav { display:flex; align-items:center; justify-content:space-between; padding: 1rem 0; }
+      .brand { display:flex; align-items:center; gap:.75rem; font-weight:700; font-size:1.125rem; }
+      .brand .dot { width: 12px; height: 12px; background: var(--brand); border-radius: 9999px; display:inline-block; }
+      .cta { background: var(--brand); color: white; padding:.65rem 1rem; border-radius: 9999px; font-weight:600; }
+      .cta:hover { filter: brightness(0.95); }
+      footer { margin-top: 3rem; padding: 2rem 0; border-top: 1px solid rgba(0,0,0,.08); opacity:.9; font-size:.95rem; }
+    </style>
+  </head>
+  <body>
+    <header class="container">
+      <nav class="nav">
+        <a href="{{ routes.root_url }}" class="brand">
+          <span class="dot"></span>
+          <span>{{ settings.brand_name | default: shop.name }}</span>
+        </a>
+        <div style="display:flex; gap:.75rem; align-items:center;">
+          <a href="{{ routes.all_products_collection_url }}" class="cta">{{ 'general.shop_now' | t }}</a>
+          <a href="{{ routes.cart_url }}" aria-label="Cart">🛒</a>
+        </div>
+      </nav>
+    </header>
+    <main role="main">
+      {{ content_for_layout }}
+    </main>
+    <footer class="container">
+      <div style="display:flex; gap:1rem; flex-wrap: wrap; align-items:center; justify-content:space-between;">
+        <div>© {{ 'now' | date: "%Y" }} {{ settings.brand_name | default: shop.name }} · {{ 'general.all_rights' | t }}</div>
+        <div style="display:flex; gap:1rem;">
+          <a href="/policies/shipping-policy">{{ 'general.shipping' | t }}</a>
+          <a href="/policies/refund-policy">{{ 'general.returns' | t }}</a>
+          <a href="/policies/privacy-policy">{{ 'general.privacy' | t }}</a>
+          <a href="/policies/terms-of-service">{{ 'general.terms' | t }}</a>
+        </div>
+      </div>
+    </footer>
+    {{ content_for_footer }}
+  </body>
+</html>
+EOF
+
+# assets/base.css
+cat > "$base/assets/base.css" <<'EOF'
+:root{--shadow:0 10px 20px rgba(0,0,0,.06)}
+.hero{display:grid;grid-template-columns:1.2fr .8fr;gap:2rem;align-items:center;padding:2rem 0}
+.hero .card{background:white;border-radius:1.25rem;box-shadow:var(--shadow);padding:2rem}
+.btn{display:inline-block;padding:.8rem 1.1rem;border-radius:.9rem;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem}
+.card{background:white;border-radius:1rem;box-shadow:var(--shadow);overflow:hidden}
+.card .pad{padding:1rem}
+.price{font-weight:700}
+.badge{display:inline-block;background:rgba(0,0,0,.06);padding:.25rem .5rem;border-radius:.5rem;font-size:.8rem}
+img{display:block;width:100%;height:auto}
+.section{padding:2rem 0}
+.section h2{font-size:1.6rem;margin-bottom:1rem}
+.newsletter{background:white;border-radius:1rem;box-shadow:var(--shadow);padding:1.5rem}
+input[type="email"]{padding:.8rem 1rem;border:1px solid rgba(0,0,0,.12);border-radius:.75rem;width:100%;}
+EOF
+
+# sections/hero.liquid
+cat > "$base/sections/hero.liquid" <<'EOF'
+{% schema %}
+{
+  "name": "Hero",
+  "settings": [
+    { "type": "text", "id": "kicker", "label": "Kicker", "default": "NOUVELLE MARQUE" },
+    { "type": "text", "id": "heading", "label": "Titre", "default": "Vêtements performants. Style minimal." },
+    { "type": "textarea", "id": "sub", "label": "Sous-titre", "default": "Conçus pour bouger. Pensés pour durer. Impression à la demande en Europe." },
+    { "type": "text", "id": "cta_label", "label": "Texte du bouton", "default": "Découvrir la collection" },
+    { "type": "url", "id": "cta_url", "label": "Lien du bouton", "default": "/collections/tout" },
+    { "type": "image_picker", "id": "image", "label": "Visuel hero" }
+  ]
+}
+{% endschema %}
+<section class="container hero">
+  <div class="card">
+    <div class="badge">{{ section.settings.kicker }}</div>
+    <h1 style="font-size:2rem;line-height:1.2;margin:.5rem 0 1rem">{{ section.settings.heading }}</h1>
+    <p style="opacity:.9;margin-bottom:1.25rem">{{ section.settings.sub }}</p>
+    <a class="btn" style="background:var(--brand);color:white" href="{{ section.settings.cta_url }}">{{ section.settings.cta_label }}</a>
+  </div>
+  <div>
+    {% if section.settings.image %}
+      {{ section.settings.image | image_url: width: 1200 | image_tag: loading: 'lazy', alt: section.settings.heading }}
+    {% else %}
+      <div class="card" style="height:100%;display:grid;place-items:center;min-height:320px;opacity:.7">Ajoute une image dans la section "Hero".</div>
+    {% endif %}
+  </div>
+</section>
+EOF
+
+# sections/featured-collection.liquid
+cat > "$base/sections/featured-collection.liquid" <<'EOF'
+{% schema %}
+{
+  "name": "Collection mise en avant",
+  "settings": [
+    { "type": "collection", "id": "collection", "label": "Collection" },
+    { "type": "text", "id": "title", "label": "Titre", "default": "Meilleures ventes" },
+    { "type": "range", "id": "limit", "min": 1, "max": 24, "step": 1, "default": 8, "label": "Nombre d'articles" }
+  ]
+}
+{% endschema %}
+<section class="container section">
+  <h2>{{ section.settings.title }}</h2>
+  <div class="grid">
+    {% assign coll = collections[section.settings.collection] %}
+    {% if coll and coll.products_count > 0 %}
+      {% for product in coll.products | limit: section.settings.limit %}
+        {% render 'product-card', product: product %}
+      {% endfor %}
+    {% else %}
+      <div class="card"><div class="pad">Aucune collection sélectionnée. Choisis-en une dans les réglages de la section.</div></div>
+    {% endif %}
+  </div>
+</section>
+EOF
+
+# sections/newsletter.liquid
+cat > "$base/sections/newsletter.liquid" <<'EOF'
+{% schema %}
+{
+  "name": "Newsletter",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Titre", "default": "Reste informé(e)" },
+    { "type": "textarea", "id": "sub", "label": "Sous-titre", "default": "Promos, drops et coulisses. 1 à 2 emails / mois." }
+  ]
+}
+{% endschema %}
+<section class="container section">
+  <div class="newsletter">
+    <h3 style="font-size:1.25rem;margin-bottom:.5rem">{{ section.settings.title }}</h3>
+    <p style="opacity:.85;margin-bottom:1rem">{{ section.settings.sub }}</p>
+    {% form 'customer' %}
+      <input type="hidden" name="contact[tags]" value="newsletter">
+      <div style="display:flex;gap:.5rem;align-items:center">
+        <input type="email" name="contact[email]" placeholder="ton@email.com" required>
+        <button class="btn" style="background:var(--accent);color:white" type="submit">{{ 'general.subscribe' | t }}</button>
+      </div>
+      {% if form.posted_successfully? %}
+        <p style="margin-top:.75rem">{{ 'general.subscribed' | t }}</p>
+      {% endif %}
+      {% if form.errors %}
+        <p style="margin-top:.75rem;color:crimson">{{ form.errors | default_errors }}</p>
+      {% endif %}
+    {% endform %}
+  </div>
+</section>
+EOF
+
+# snippets/product-card.liquid
+cat > "$base/snippets/product-card.liquid" <<'EOF'
+<article class="card">
+  <a href="{{ product.url }}">
+    {% if product.featured_media %}
+      {{ product.featured_media | image_url: width: 800 | image_tag: loading: 'lazy', alt: product.title }}
+    {% else %}
+      <div style="height:260px;display:grid;place-items:center;background:#f4f4f5">Aucune image</div>
+    {% endif %}
+    <div class="pad">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="font-size:1rem">{{ product.title }}</h3>
+        {% if product.compare_at_price_max > product.price %}
+          <span class="badge">Promo</span>
+        {% endif %}
+      </div>
+      <div class="price">{{ product.price | money }}</div>
+    </div>
+  </a>
+</article>
+EOF
+
+# templates/index.json
+cat > "$base/templates/index.json" <<'EOF'
+{
+  "sections": {
+    "hero": { "type": "hero", "settings": {} },
+    "featured": { "type": "featured-collection", "settings": {} },
+    "nl": { "type": "newsletter", "settings": {} }
+  },
+  "order": ["hero", "featured", "nl"]
+}
+EOF
+
+# config/settings_schema.json
+cat > "$base/config/settings_schema.json" <<'EOF'
+[
+  {
+    "name": "Paramètres de marque",
+    "settings": [
+      {"type": "text", "id": "brand_name", "label": "Nom de la marque", "default": "Ta Marque"},
+      {"type": "color", "id": "brand_color", "label": "Couleur principale", "default": "#111827"},
+      {"type": "color", "id": "accent_color", "label": "Couleur d’accent", "default": "#2563eb"},
+      {"type": "color", "id": "background_color", "label": "Couleur de fond", "default": "#ffffff"},
+      {"type": "color", "id": "text_color", "label": "Couleur du texte", "default": "#0b0f19"}
+    ]
+  }
+]
+EOF
+
+# locales/fr.default.json
+cat > "$base/locales/fr.default.json" <<'EOF'
+{
+  "general": {
+    "shop_now": "Boutique",
+    "all_rights": "Tous droits réservés",
+    "shipping": "Livraison",
+    "returns": "Retours",
+    "privacy": "Confidentialité",
+    "terms": "CGV",
+    "subscribe": "S’abonner",
+    "subscribed": "Merci, c’est fait !"
+  }
+}
+EOF
+
+# config/settings_data.json
+cat > "$base/config/settings_data.json" <<'EOF'
+{
+  "current": "Default",
+  "presets": { "Default": {} }
+}
+EOF
+
+# templates/product.json + sections/main-product.liquid
+cat > "$base/templates/product.json" <<'EOF'
+{
+  "sections": { "main": { "type": "main-product", "settings": {} } },
+  "order": ["main"]
+}
+EOF
+
+cat > "$base/sections/main-product.liquid" <<'EOF'
+{% schema %}{ "name": "Produit (simple)", "settings": [] }{% endschema %}
+<section class="container section">
+  <div class="grid" style="grid-template-columns:1fr 1fr;">
+    <div>
+      {% if product.featured_media %}
+        {{ product.featured_media | image_url: width: 1600 | image_tag: loading: 'lazy', alt: product.title }}
+      {% endif %}
+    </div>
+    <div>
+      <h1 style="font-size:1.8rem;margin-bottom:.5rem">{{ product.title }}</h1>
+      <div class="price" style="margin-bottom:1rem">{{ product.price | money }}</div>
+      {{ product.description }}
+      <form method="post" action="/cart/add" style="margin-top:1rem">
+        <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+        <button class="btn" style="background:var(--brand);color:white" type="submit">{{ 'products.product.add_to_cart' | t | default: 'Ajouter au panier' }}</button>
+      </form>
+    </div>
+  </div>
+</section>
+EOF
+
+# templates/collection.json + sections/main-collection.liquid
+cat > "$base/templates/collection.json" <<'EOF'
+{
+  "sections": { "main": { "type": "main-collection", "settings": {} } },
+  "order": ["main"]
+}
+EOF
+
+cat > "$base/sections/main-collection.liquid" <<'EOF'
+{% schema %}{ "name": "Collection (simple)", "settings": [] }{% endschema %}
+<section class="container section">
+  <h1 style="font-size:1.8rem;margin-bottom:1rem">{{ collection.title }}</h1>
+  <div class="grid">
+    {% for product in collection.products %}
+      {% render 'product-card', product: product %}
+    {% endfor %}
+  </div>
+</section>
+EOF
+
+# templates/page.json + sections/main-page.liquid
+cat > "$base/templates/page.json" <<'EOF'
+{
+  "sections": { "main": { "type": "main-page", "settings": {} } },
+  "order": ["main"]
+}
+EOF
+
+cat > "$base/sections/main-page.liquid" <<'EOF'
+{% schema %}{ "name": "Page (simple)", "settings": [] }{% endschema %}
+<section class="container section">
+  <article class="card"><div class="pad">{{ page.content }}</div></article>
+</section>
+EOF
+
+# .gitignore (optionnel)
+cat > "$base/.gitignore" <<'EOF'
+.DS_Store
+node_modules
+*.log
+*.tmp
+EOF
+
+echo "Thème généré dans: $base"
+BASH
+chmod +x make_lean_theme.sh
+./make_lean_theme.sh
+cd lean-clothing-theme
+git init
+git add .
+git commit -m "feat: initial lean Shopify theme"
